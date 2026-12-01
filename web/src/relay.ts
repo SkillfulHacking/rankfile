@@ -114,6 +114,8 @@ export class RelayClient {
     const headers = new Headers(init.headers);
     if (init.body && !headers.has("content-type")) headers.set("content-type", "application/json");
     if (this.token) headers.set("authorization", `Bearer ${this.token}`);
+    // Lets relays behind a free ngrok tunnel answer instead of showing ngrok's browser-warning page.
+    headers.set("ngrok-skip-browser-warning", "1");
     const res = await fetch(this.url + path, { ...init, headers, credentials: "omit" });
     const text = await res.text();
     const data = text ? JSON.parse(text) : {};
@@ -129,7 +131,7 @@ export class RelayClient {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      const res = await fetch(this.url + "/api/health", { signal: ctrl.signal, credentials: "omit" });
+      const res = await fetch(this.url + "/api/health", { signal: ctrl.signal, credentials: "omit", headers: { "ngrok-skip-browser-warning": "1" } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       this.health = (await res.json()) as Health;
       return this.health;
