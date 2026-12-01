@@ -352,3 +352,30 @@ func TestOriginAndAuthChecks(t *testing.T) {
 		t.Fatalf("header injection accepted: %d", code)
 	}
 }
+
+// Regression: a client disconnecting while presence is being broadcast used to race
+// a channel close against a send (caught by -race in CI).
+func TestDisconnectDuringBroadcast(t *testing.T) {
+	h := newHarness(t)
+	var tokens []string
+	for i := 0; i < 5; i++ { // guest sign-up allows 5 per IP
+		tok, _ := h.guest("P" + string(rune('A'+i)))
+		tokens = append(tokens, tok)
+	}
+	stay := h.dial(tokens[0])
+	var wg sync.WaitGroup
+	for round := 0; round < 15; round++ {
+		for _, tok := range tokens[1:] {
+			wg.Add(1)
+			go func(tok string) {
+				defer wg.Done()
+				c := h.dial(tok)
+				c.send(map[string]any{"t": "status", "status": "away"})
+				c.conn.Close()
+			}(tok)
+		}
+		wg.Wait()
+	}
+	stay.send(map[string]any{"t": "ping"})
+	stay.expect("presence")
+}

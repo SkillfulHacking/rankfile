@@ -28,6 +28,7 @@ type client struct {
 	status string // online | away
 	conn   *ws.Conn
 	send   chan []byte
+	done   chan struct{} // closed on disconnect; `send` is never closed, so senders can't race a close
 }
 
 type liveInvite struct {
@@ -93,7 +94,7 @@ func (h *Hub) serveWS(w http.ResponseWriter, r *http.Request) {
 		conn.Close(ws.CloseUnauthorized, "sign in required")
 		return
 	}
-	c := &client{user: u.ID, status: "online", conn: conn, send: make(chan []byte, sendBuffer)}
+	c := &client{user: u.ID, status: "online", conn: conn, send: make(chan []byte, sendBuffer), done: make(chan struct{})}
 	h.mu.Lock()
 	if h.closed {
 		h.mu.Unlock()
@@ -117,7 +118,7 @@ func (h *Hub) serveWS(w http.ResponseWriter, r *http.Request) {
 		delete(h.clients, u.ID)
 	}
 	h.mu.Unlock()
-	close(c.send)
+	close(c.done)
 	h.s.db.Tx(func(d *store.Data) {
 		if x := d.Users[u.ID]; x != nil {
 			x.LastSeen = time.Now().UnixMilli()
@@ -131,10 +132,9 @@ func (h *Hub) writer(c *client) {
 	defer ping.Stop()
 	for {
 		select {
-		case b, ok := <-c.send:
-			if !ok {
-				return
-			}
+		case <-c.done:
+			return
+		case b := <-c.send:
 			if err := c.conn.WriteText(b); err != nil {
 				c.conn.Close(ws.CloseGoingAway, "")
 				return
@@ -152,8 +152,8 @@ func (h *Hub) sendTo(c *client, v any) {
 	if err != nil {
 		return
 	}
-	defer func() { _ = recover() }() // send on a channel closed by a racing disconnect
 	select {
+	case <-c.done: // already disconnected
 	case c.send <- b:
 	default: // a client this far behind is dropped rather than stalling everyone
 		go c.conn.Close(ws.CloseGoingAway, "too slow")
