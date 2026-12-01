@@ -1,0 +1,26 @@
+{
+  "name": "rankfile-web",
+  "version": "0.1.0",
+  "description": "Rankfile web client",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build && node scripts/gen-sw.mjs",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "chess.js": "^1.4.0",
+    "qrcode-generator": "^2.0.4"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module"
+}

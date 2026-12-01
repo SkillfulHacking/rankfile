@@ -1,0 +1,93 @@
+name: Relay
+
+on:
+  push:
+    branches: [main]
+    paths: ["relay/**", "web/**", ".github/workflows/relay.yml"]
+    tags: ["v*"]
+  pull_request:
+    paths: ["relay/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: relay/go.mod
+      - run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go test -run='^$' -fuzz=FuzzCBOR -fuzztime=30s ./internal/webauthn
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target:
+          - { os: linux, arch: amd64 }
+          - { os: linux, arch: arm64 }   # Raspberry Pi 4/5 (64-bit)
+          - { os: linux, arch: arm, arm: "7" } # Raspberry Pi 2/3 (32-bit)
+          - { os: linux, arch: mipsle, mips: softfloat } # many mesh routers
+          - { os: linux, arch: mips, mips: softfloat }
+          - { os: darwin, arch: arm64 }
+          - { os: windows, arch: amd64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: relay/go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build web app (bundled for mesh mode)
+        working-directory: web
+        run: npm ci && npm run build
+      - name: Build relay
+        working-directory: relay
+        env:
+          GOOS: ${{ matrix.target.os }}
+          GOARCH: ${{ matrix.target.arch }}
+          GOARM: ${{ matrix.target.arm }}
+          GOMIPS: ${{ matrix.target.mips }}
+          CGO_ENABLED: "0"
+        run: |
+          name=rankfile-relay-${GOOS}-${GOARCH}${GOARM:+v$GOARM}
+          mkdir -p ../dist/$name
+          ext=""; [ "$GOOS" = windows ] && ext=.exe
+          go build -trimpath -ldflags="-s -w" -o ../dist/$name/rankfile-relay$ext .
+          cp -r ../web/dist ../dist/$name/web
+          cp ../deploy/rankfile-relay.service ../README.md ../LICENSE ../dist/$name/
+          tar -C ../dist -czf ../dist/$name.tar.gz $name
+          echo "NAME=$name" >> $GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: dist/${{ env.NAME }}.tar.gz
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: cd dist && sha256sum *.tar.gz > SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.tar.gz
+            dist/SHA256SUMS

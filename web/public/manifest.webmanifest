@@ -1,0 +1,11 @@
+{
+  "name": "Rankfile",
+  "short_name": "Rankfile",
+  "description": "Two-player chess: online, mesh, or hot-seat.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#07070B",
+  "theme_color": "#07070B",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

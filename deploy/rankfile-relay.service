@@ -1,0 +1,33 @@
+# systemd unit for the Rankfile relay.
+# Install: copy the binary to /usr/local/bin, this file to /etc/systemd/system/,
+# edit the Environment lines, then: systemctl enable --now rankfile-relay
+[Unit]
+Description=Rankfile chess relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=rankfile
+Environment=RANKFILE_ADDR=:8080
+Environment=RANKFILE_DATA=/var/lib/rankfile/data.json
+Environment=RANKFILE_APP_ORIGINS=https://skillfulhacking.github.io
+# Environment=RANKFILE_PUBLIC_URL=https://relay.example.net
+# Environment=RANKFILE_RP_ID=skillfulhacking.github.io
+# Environment=RANKFILE_SMTP_HOST=smtp.example.net
+# Environment=RANKFILE_SMTP_USER=chess@example.net
+# Environment=RANKFILE_SMTP_FROM=Rankfile <chess@example.net>
+# EnvironmentFile=-/etc/rankfile/secrets.env   # RANKFILE_SMTP_PASSWORD=...
+ExecStart=/usr/local/bin/rankfile-relay
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
