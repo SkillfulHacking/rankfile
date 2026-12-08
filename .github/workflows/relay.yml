@@ -19,8 +19,8 @@ jobs:
       run:
         working-directory: relay
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: relay/go.mod
           cache: false # stdlib only: there is no go.sum to key a cache on
@@ -43,12 +43,12 @@ jobs:
           - { os: darwin, arch: arm64 }
           - { os: windows, arch: amd64 }
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: relay/go.mod
           cache: false # stdlib only: there is no go.sum to key a cache on
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Build web app (bundled for mesh mode)
@@ -71,7 +71,7 @@ jobs:
           cp ../deploy/rankfile-relay.service ../README.md ../LICENSE ../dist/$name/
           tar -C ../dist -czf ../dist/$name.tar.gz $name
           echo "NAME=$name" >> $GITHUB_ENV
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ env.NAME }}
           path: dist/${{ env.NAME }}.tar.gz
@@ -83,12 +83,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
       - run: cd dist && sha256sum *.tar.gz > SHA256SUMS
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: |
             dist/*.tar.gz
